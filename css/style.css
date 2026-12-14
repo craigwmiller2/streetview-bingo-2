@@ -197,6 +197,7 @@ body {
     background: #e2e8f0;
     color: var(--text-secondary);
     white-space: nowrap;
+    flex-shrink: 0;
 }
 
 .daily-badge.completed {
@@ -368,6 +369,15 @@ body {
     pointer-events: none;
 }
 
+.bingo-grid.is-paused {
+    opacity: 0.5;
+    pointer-events: none;
+}
+
+.bingo-grid.is-paused .cell-remove-btn {
+    display: none;
+}
+
 .grid-cell {
     position: relative;
     overflow: hidden;
@@ -395,6 +405,43 @@ body {
         transform 0.1s ease,
         background-color 0.15s ease,
         border-color 0.15s ease;
+}
+
+.cell-remove-btn {
+    position: absolute;
+    top: 4px;
+    right: 4px;
+    width: 18px;
+    height: 18px;
+    border-radius: 999px;
+    border: none;
+    background: rgba(15, 23, 42, 0.85);
+    color: #ffffff;
+    font-size: 0.72rem;
+    font-weight: 800;
+    line-height: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    opacity: 0;
+    transform: scale(0.85);
+    transition:
+        opacity 0.14s ease,
+        transform 0.14s ease,
+        background 0.14s ease;
+    z-index: 3;
+    padding: 0;
+}
+
+.grid-cell.found:hover .cell-remove-btn,
+.grid-cell.found:focus-within .cell-remove-btn {
+    opacity: 1;
+    transform: scale(1);
+}
+
+.cell-remove-btn:hover {
+    background: var(--accent-danger);
 }
 
 .grid-cell:hover:not(.found) {

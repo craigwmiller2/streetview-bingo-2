@@ -1,7 +1,7 @@
 {
     "manifest_version": 3,
     "name": "Street View Bingo 2",
-    "version": "2.0.0",
+    "version": "2.0.1",
     "description": "Classic 25-item Street View scavenger hunt with daily country challenges and shareable collages.",
     "browser_specific_settings": {
         "gecko": {

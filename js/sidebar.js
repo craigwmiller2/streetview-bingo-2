@@ -66,6 +66,7 @@ function initAudioLibrary() {
 // Game State
 let gameState = {
     isRunning: false,
+    isPaused: false,
     mode: "Standard", // "Standard" | "Daily Country"
     dailyChallenge: { country: "", flag: "", spotName: "", lat: 0, lng: 0 },
     timeRemaining: ROUND_DURATION_SECONDS,
@@ -76,6 +77,8 @@ let gameState = {
     activeGameOverSound: null,
     activeBingoSound: null,
     startTime: null,
+    pauseStartedAt: null,
+    totalPausedMs: 0,
     boardItems: [...CORE_ITEMS],
     finds: [], // { item, coords, image, timestamp }
     totalDistanceMeters: 0,
@@ -88,6 +91,9 @@ const timerEl = document.getElementById("timer-display");
 const scoreEl = document.getElementById("score-display");
 const startBtn = document.getElementById("start-btn");
 const startBtnLabel = document.getElementById("start-btn-label");
+const pauseBtn = document.getElementById("pause-btn");
+const pauseBtnIcon = document.getElementById("pause-btn-icon");
+const pauseBtnLabel = document.getElementById("pause-btn-label");
 const endBtn = document.getElementById("end-btn");
 const openMapsBtn = document.getElementById("open-maps-btn");
 const openMapsIcon = document.getElementById("open-maps-icon");
@@ -109,6 +115,7 @@ async function init() {
     initAudioLibrary();
     hydrateSolarIcons();
 
+    // Display current extension version
     const manifest = browser.runtime.getManifest();
     const versionEl = document.getElementById("ext-version");
     if (versionEl) {
@@ -143,13 +150,13 @@ function bindEvents() {
                 dailyBanner.classList.remove("hidden");
                 openMapsIcon.innerHTML = "";
                 openMapsLabel.textContent = `${gameState.dailyChallenge.flag} Drop into ${gameState.dailyChallenge.country}`;
-                startBtnLabel.textContent = "Start 10 Minute Daily Challenge";
+                if (startBtnLabel) startBtnLabel.textContent = "Start 10 Minute Daily Challenge";
                 statusMsg.textContent = `Drop into ${gameState.dailyChallenge.spotName} and press Start!`;
             } else {
                 dailyBanner.classList.add("hidden");
                 openMapsIcon.innerHTML = SOLAR_ICONS.mapPoint;
                 openMapsLabel.textContent = "Open Google Maps";
-                startBtnLabel.textContent = "Start 10 Minute Round";
+                if (startBtnLabel) startBtnLabel.textContent = "Start 10 Minute Round";
                 statusMsg.textContent = "Press Start to begin your scavenger hunt.";
             }
         });
@@ -172,6 +179,11 @@ function bindEvents() {
 
     // Start Round
     startBtn.addEventListener("click", startRound);
+
+    // Pause / Resume Round
+    if (pauseBtn) {
+        pauseBtn.addEventListener("click", togglePauseRound);
+    }
 
     // End Round Early
     endBtn.addEventListener("click", () => finishRound(false));
@@ -230,15 +242,24 @@ function startRound() {
     selectRoundAudioTracks();
 
     gameState.isRunning = false;
+    gameState.isPaused = false;
+    gameState.pauseStartedAt = null;
+    gameState.totalPausedMs = 0;
     gameState.timeRemaining = ROUND_DURATION_SECONDS;
     gameState.finds = [];
     gameState.totalDistanceMeters = 0;
     gameState.boardItems = [...CORE_ITEMS];
 
     startBtn.classList.add("hidden");
+    if (pauseBtn) {
+        pauseBtn.classList.remove("hidden");
+        pauseBtn.disabled = true;
+        resetPauseButtonUI();
+    }
     endBtn.classList.remove("hidden");
     endBtn.disabled = true;
     gridEl.classList.add("is-locked");
+    gridEl.classList.remove("is-paused");
     modeTabs.forEach((t) => (t.disabled = true));
     updateScoreDisplay();
     updateTimerDisplay();
@@ -278,16 +299,21 @@ function showCountdownStep(text, isGo) {
 
 function beginActiveGameplay() {
     gameState.isRunning = true;
+    gameState.isPaused = false;
     gameState.startTime = Date.now();
+    if (pauseBtn) pauseBtn.disabled = false;
     endBtn.disabled = false;
     gridEl.classList.remove("is-locked");
 
-    statusMsg.textContent =
-        gameState.mode === "Daily Country"
-            ? `Hunting in ${gameState.dailyChallenge.flag} ${gameState.dailyChallenge.country}...`
-            : "Round active! Click items as you spot them.";
+    statusMsg.textContent = getActiveHuntingStatus();
+    startTimerLoop();
+}
 
+function startTimerLoop() {
+    clearInterval(gameState.timerInterval);
     gameState.timerInterval = setInterval(() => {
+        if (gameState.isPaused) return;
+
         gameState.timeRemaining--;
         updateTimerDisplay();
 
@@ -305,6 +331,61 @@ function beginActiveGameplay() {
             finishRound(true);
         }
     }, 1000);
+}
+
+function togglePauseRound() {
+    if (!gameState.isRunning) return;
+
+    if (!gameState.isPaused) {
+        // Pause the round
+        gameState.isPaused = true;
+        gameState.pauseStartedAt = Date.now();
+        clearInterval(gameState.timerInterval);
+
+        gridEl.classList.add("is-locked", "is-paused");
+        if (pauseBtnIcon) pauseBtnIcon.innerHTML = SOLAR_ICONS.play;
+        if (pauseBtnLabel) pauseBtnLabel.textContent = "Resume";
+        statusMsg.textContent = "⏸️ Round paused — grid locked.";
+
+        // Pause tension track if currently playing
+        if (gameState.activeEndCountdown && !gameState.activeEndCountdown.audio.paused) {
+            gameState.activeEndCountdown.audio.pause();
+        }
+    } else {
+        // Resume the round
+        gameState.isPaused = false;
+        if (gameState.pauseStartedAt) {
+            gameState.totalPausedMs += Date.now() - gameState.pauseStartedAt;
+            gameState.pauseStartedAt = null;
+        }
+
+        gridEl.classList.remove("is-locked", "is-paused");
+        resetPauseButtonUI();
+        statusMsg.textContent = getActiveHuntingStatus();
+
+        // Resume tension track if inside its trigger window
+        if (
+            !gameState.isMuted &&
+            gameState.activeEndCountdown &&
+            gameState.timeRemaining <= gameState.activeEndCountdown.triggerAt &&
+            gameState.timeRemaining > 0
+        ) {
+            gameState.activeEndCountdown.audio.play().catch(() => {});
+        }
+
+        startTimerLoop();
+    }
+}
+
+function resetPauseButtonUI() {
+    if (pauseBtnIcon) pauseBtnIcon.innerHTML = SOLAR_ICONS.pause || "⏸";
+    if (pauseBtnLabel) pauseBtnLabel.textContent = "Pause";
+}
+
+function getActiveHuntingStatus() {
+    return gameState.mode === "Daily Country"
+        ? `Hunting in ${gameState.dailyChallenge.flag} ${gameState.dailyChallenge.country}...`
+        : "Round active! Click items as you spot them.";
 }
 
 function renderGrid() {
@@ -326,6 +407,7 @@ function renderGrid() {
                 cell.style.backgroundImage = `url("${existingFind.image}")`;
                 cell.classList.add("has-thumbnail");
             }
+            attachRemoveButton(cell, item);
         }
 
         cell.addEventListener("click", () => handleItemClick(item, cell));
@@ -333,8 +415,60 @@ function renderGrid() {
     });
 }
 
+function attachRemoveButton(cellEl, item) {
+    if (cellEl.querySelector(".cell-remove-btn")) return;
+
+    const removeBtn = document.createElement("button");
+    removeBtn.type = "button";
+    removeBtn.className = "cell-remove-btn";
+    removeBtn.title = `Remove ${item.name}`;
+    removeBtn.setAttribute("aria-label", `Remove ${item.name}`);
+    removeBtn.textContent = "×";
+
+    removeBtn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        handleRemoveItem(item, cellEl);
+    });
+
+    cellEl.appendChild(removeBtn);
+}
+
+function handleRemoveItem(item, cellEl) {
+    if (!gameState.isRunning || gameState.isPaused) return;
+
+    const idx = gameState.finds.findIndex((f) => f.item === item.id);
+    if (idx === -1) return;
+
+    // Remove from finds and recalculate total distance across remaining finds
+    gameState.finds.splice(idx, 1);
+    recalculateTotalDistance();
+
+    // Restore cell to blank unfound state
+    cellEl.classList.remove("found", "has-thumbnail");
+    cellEl.style.backgroundImage = "";
+    const removeBtn = cellEl.querySelector(".cell-remove-btn");
+    if (removeBtn) removeBtn.remove();
+
+    updateScoreDisplay();
+    statusMsg.textContent = `Removed: ${item.name} (${gameState.finds.length}/25)`;
+}
+
+function recalculateTotalDistance() {
+    let total = 0;
+    let prevCoords = null;
+    for (const find of gameState.finds) {
+        if (find.coords) {
+            if (prevCoords) {
+                total += calculateHaversineMeters(prevCoords, find.coords);
+            }
+            prevCoords = find.coords;
+        }
+    }
+    gameState.totalDistanceMeters = total;
+}
+
 async function handleItemClick(item, cellEl) {
-    if (!gameState.isRunning) return;
+    if (!gameState.isRunning || gameState.isPaused) return;
     if (cellEl.classList.contains("found")) return;
 
     statusMsg.textContent = `Checking tab & capturing ${item.name}...`;
@@ -359,6 +493,8 @@ async function handleItemClick(item, cellEl) {
         cellEl.style.backgroundImage = `url("${image}")`;
         cellEl.classList.add("has-thumbnail");
     }
+
+    attachRemoveButton(cellEl, item);
 
     if (coords && gameState.finds.length > 0) {
         const prevWithCoords = [...gameState.finds].reverse().find((f) => f.coords);
@@ -392,13 +528,25 @@ async function finishRound(isTimeout) {
     countdownOverlay.classList.add("hidden");
 
     const wasRunning = gameState.isRunning;
+    if (gameState.isPaused && gameState.pauseStartedAt) {
+        gameState.totalPausedMs += Date.now() - gameState.pauseStartedAt;
+    }
+
     gameState.isRunning = false;
+    gameState.isPaused = false;
     const endTime = Date.now();
+    const activeDurationMs = Math.max(0, endTime - gameState.startTime - gameState.totalPausedMs);
 
     startBtn.classList.remove("hidden");
+    if (pauseBtn) {
+        pauseBtn.classList.add("hidden");
+        pauseBtn.disabled = false;
+        resetPauseButtonUI();
+    }
     endBtn.classList.add("hidden");
     endBtn.disabled = false;
     gridEl.classList.add("is-locked");
+    gridEl.classList.remove("is-paused");
     modeTabs.forEach((t) => (t.disabled = false));
     timerEl.classList.remove("warning", "danger");
 
@@ -433,7 +581,7 @@ async function finishRound(isTimeout) {
 
     await browser.storage.local.set({
         current_game: gameState.finds,
-        start_time: gameState.startTime,
+        start_time: endTime - activeDurationMs,
         end_time: endTime,
         session_items: gameState.boardItems,
         current_game_mode: modeLabel,
@@ -463,7 +611,7 @@ async function finishRound(isTimeout) {
         mode: modeLabel,
         findsCount: gameState.finds.length,
         isBingo: gameState.finds.length === CORE_ITEMS.length,
-        durationMs: endTime - gameState.startTime,
+        durationMs: activeDurationMs,
         distanceMeters: gameState.totalDistanceMeters,
         foundItemIds: gameState.finds.map((f) => f.item),
         location: sessionLocation,
