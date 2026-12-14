@@ -1,0 +1,28 @@
+{
+    "manifest_version": 3,
+    "name": "Street View Bingo 2",
+    "version": "2.0.0",
+    "description": "Classic 25-item Street View scavenger hunt with daily country challenges and shareable collages.",
+    "browser_specific_settings": {
+        "gecko": {
+            "id": "streetview-bingo-v2@orknet.co.uk",
+            "data_collection_permissions": {
+                "required": ["none"]
+            }
+        }
+    },
+    "permissions": ["tabs", "storage", "activeTab"],
+    "host_permissions": ["<all_urls>"],
+    "background": {
+        "scripts": ["js/background.js"]
+    },
+    "sidebar_action": {
+        "default_panel": "sidebar.html"
+    },
+    "web_accessible_resources": [
+        {
+            "resources": ["audio/*.mp3", "audio/*.ogg", "data/*.geojson"],
+            "matches": ["<all_urls>"]
+        }
+    ]
+}

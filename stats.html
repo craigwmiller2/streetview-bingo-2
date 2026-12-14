@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="UTF-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <title>Street View Bingo — Lifetime Stats & World Map</title>
+        <link rel="stylesheet" href="lib/leaflet.css" />
+        <link rel="stylesheet" href="lib/MarkerCluster.css" />
+        <link rel="stylesheet" href="lib/MarkerCluster.Default.css" />
+        <link rel="stylesheet" href="css/stats.css" />
+        <link
+            href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap"
+            rel="stylesheet"
+        />
+    </head>
+    <body>
+        <div class="stats-page">
+            <!-- Header -->
+            <header class="stats-header">
+                <div class="title-group">
+                    <h1>
+                        <span class="brand-badge" data-solar="globe"></span>
+                        Lifetime Stats & World Map
+                    </h1>
+                    <p class="subtitle">All-time Street View Bingo progress and global discovery pins</p>
+                </div>
+                <div class="header-controls">
+                    <button id="copy-discord-btn" class="btn btn-primary">
+                        <span data-solar="copy"></span>
+                        <span>Copy Stats</span>
+                    </button>
+                    <button id="reset-stats-btn" class="btn btn-danger-outline" title="Clear saved history">
+                        Reset Data
+                    </button>
+                </div>
+            </header>
+
+            <!-- Key Metrics Grid -->
+            <section class="kpi-grid">
+                <div class="kpi-card">
+                    <span class="kpi-label">GAMES PLAYED</span>
+                    <strong id="kpi-games" class="kpi-value">0</strong>
+                </div>
+                <div class="kpi-card">
+                    <span class="kpi-label">ITEMS FOUND</span>
+                    <strong id="kpi-items" class="kpi-value">0</strong>
+                </div>
+                <div class="kpi-card">
+                    <span class="kpi-label">TIME PLAYED</span>
+                    <strong id="kpi-time" class="kpi-value">0m</strong>
+                </div>
+                <div class="kpi-card">
+                    <span class="kpi-label">DISTANCE</span>
+                    <strong id="kpi-distance" class="kpi-value">0 km</strong>
+                </div>
+                <div class="kpi-card highlight-streak">
+                    <span class="kpi-label">CURRENT STREAK</span>
+                    <strong id="kpi-streak" class="kpi-value">0 Days</strong>
+                    <span id="kpi-best-streak" class="kpi-sub">Best: 0 Days</span>
+                </div>
+                <div class="kpi-card highlight-daily">
+                    <span class="kpi-label">DAILY CHALLENGES</span>
+                    <strong id="kpi-daily-wins" class="kpi-value">0</strong>
+                    <span class="kpi-sub">Countries Completed</span>
+                </div>
+            </section>
+
+            <!-- Interactive Lifetime World Map -->
+            <section class="panel map-panel">
+                <div class="panel-header">
+                    <div>
+                        <h2>
+                            <span data-solar="mapPoint"></span>
+                            Global Discovery Map
+                        </h2>
+                        <span id="world-pin-summary" class="panel-sub">0 locations pinned across 0 countries</span>
+                    </div>
+                    <div class="filter-pills">
+                        <button class="filter-btn active" data-filter="all">All Rounds</button>
+                        <button class="filter-btn" data-filter="daily">Daily Challenge</button>
+                        <button class="filter-btn" data-filter="standard">Classic 10m</button>
+                    </div>
+                </div>
+                <div id="world-map" class="world-map"></div>
+                <div class="map-legend">
+                    <span>
+                        <i class="dot dot-bingo"></i>
+                        25/25 Bingo
+                    </span>
+                    <span>
+                        <i class="dot dot-incomplete"></i>
+                        Incomplete Round
+                    </span>
+                    <span>
+                        <i class="swatch-visited"></i>
+                        Country Played
+                    </span>
+                    <span>
+                        <i class="swatch-bingo"></i>
+                        Country Bingo'd
+                    </span>
+                </div>
+            </section>
+
+            <!-- Two-Column Lower Section: Item Leaderboard & Recent Rounds -->
+            <div class="lower-grid">
+                <!-- Item Frequency Breakdown -->
+                <section class="panel">
+                    <div class="panel-header">
+                        <h2>
+                            <span data-solar="camera"></span>
+                            Item Find Breakdown
+                        </h2>
+                        <span class="panel-sub">All 25 Core Items</span>
+                    </div>
+                    <div id="items-leaderboard" class="items-leaderboard"></div>
+                </section>
+
+                <!-- Recent Rounds Table -->
+                <section class="panel">
+                    <div class="panel-header">
+                        <h2>
+                            <span data-solar="clock"></span>
+                            Recent Rounds
+                        </h2>
+                        <span class="panel-sub">Last 15 sessions</span>
+                    </div>
+                    <div class="table-wrap">
+                        <table class="history-table">
+                            <thead>
+                                <tr>
+                                    <th>Date</th>
+                                    <th>Mode</th>
+                                    <th>Found</th>
+                                    <th>Time</th>
+                                    <th>Distance</th>
+                                </tr>
+                            </thead>
+                            <tbody id="history-tbody"></tbody>
+                        </table>
+                    </div>
+                </section>
+            </div>
+        </div>
+
+        <script src="lib/leaflet.js"></script>
+        <script src="lib/leaflet.markercluster.js"></script>
+        <script type="module" src="js/stats.js"></script>
+    </body>
+</html>

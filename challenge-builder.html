@@ -1,0 +1,228 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="UTF-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <title>Street View Bingo — Batch Challenge Builder</title>
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+        <link
+            href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap"
+            rel="stylesheet"
+        />
+        <style>
+            :root {
+                --bg-page: #f1f5f9;
+                --bg-card: #ffffff;
+                --bg-surface: #f8fafc;
+                --border: #e2e8f0;
+                --text: #0f172a;
+                --muted: #64748b;
+                --blue: #2563eb;
+                --green: #059669;
+            }
+            * {
+                box-sizing: border-box;
+                margin: 0;
+                padding: 0;
+            }
+            body {
+                font-family:
+                    "Plus Jakarta Sans",
+                    -apple-system,
+                    sans-serif;
+                background: var(--bg-page);
+                color: var(--text);
+                padding: 24px;
+                line-height: 1.45;
+            }
+            .wrap {
+                max-width: 1100px;
+                margin: 0 auto;
+                display: flex;
+                flex-direction: column;
+                gap: 18px;
+            }
+            .card {
+                background: var(--bg-card);
+                border: 1px solid var(--border);
+                border-radius: 14px;
+                padding: 20px;
+                box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+            }
+            h1 {
+                font-size: 1.35rem;
+                font-weight: 800;
+            }
+            .sub {
+                color: var(--muted);
+                font-size: 0.85rem;
+                margin-top: 4px;
+            }
+            textarea {
+                width: 100%;
+                min-height: 150px;
+                margin-top: 12px;
+                padding: 12px;
+                border-radius: 10px;
+                border: 1px solid var(--border);
+                font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+                font-size: 0.8rem;
+                resize: vertical;
+            }
+            .toolbar {
+                display: flex;
+                flex-wrap: wrap;
+                align-items: center;
+                justify-content: space-between;
+                gap: 10px;
+                margin-top: 12px;
+            }
+            .checkbox-label {
+                display: flex;
+                align-items: center;
+                gap: 7px;
+                font-size: 0.82rem;
+                font-weight: 600;
+                color: var(--muted);
+                cursor: pointer;
+            }
+            .btn-group {
+                display: flex;
+                gap: 8px;
+            }
+            button {
+                padding: 9px 15px;
+                border-radius: 8px;
+                border: none;
+                font-family: inherit;
+                font-weight: 700;
+                font-size: 0.82rem;
+                cursor: pointer;
+            }
+            .btn-primary {
+                background: var(--blue);
+                color: #fff;
+            }
+            .btn-primary:hover {
+                background: #1d4ed8;
+            }
+            .btn-secondary {
+                background: var(--bg-surface);
+                border: 1px solid var(--border);
+                color: var(--text);
+            }
+            .btn-secondary:hover {
+                background: #e2e8f0;
+            }
+            .btn-success {
+                background: var(--green);
+                color: #fff;
+            }
+            table {
+                width: 100%;
+                border-collapse: collapse;
+                margin-top: 12px;
+                font-size: 0.82rem;
+            }
+            th {
+                text-align: left;
+                font-size: 0.7rem;
+                text-transform: uppercase;
+                letter-spacing: 0.05em;
+                color: var(--muted);
+                padding: 8px;
+                border-bottom: 1px solid var(--border);
+            }
+            td {
+                padding: 6px 8px;
+                border-bottom: 1px solid var(--border);
+            }
+            td input {
+                width: 100%;
+                padding: 6px 8px;
+                border: 1px solid var(--border);
+                border-radius: 6px;
+                font-family: inherit;
+                font-size: 0.8rem;
+            }
+            td input.flag-input {
+                width: 52px;
+                text-align: center;
+            }
+            pre {
+                background: #0f172a;
+                color: #e2e8f0;
+                padding: 14px;
+                border-radius: 10px;
+                font-size: 0.78rem;
+                overflow-x: auto;
+                margin-top: 10px;
+                max-height: 360px;
+            }
+            .status {
+                font-size: 0.8rem;
+                font-weight: 600;
+                color: var(--blue);
+            }
+        </style>
+    </head>
+    <body>
+        <div class="wrap">
+            <div class="card">
+                <h1>Daily Challenge Batch Builder</h1>
+                <p class="sub">
+                    Paste one or more Google Maps Street View URLs (one per line). You can optionally add a custom spot
+                    label after a pipe, e.g.
+                    <code>https://www.google.com/maps/@... | Broad Street, Kirkwall</code>
+                </p>
+
+                <textarea
+                    id="url-input"
+                    placeholder="https://www.google.com/maps/@58.9812559,-2.9609023,7a,75y,280.24h,71.84t/...
+https://www.google.com/maps/@35.6595,139.7004,3a,75y,45h,90t/... | Shibuya Crossing"
+                ></textarea>
+
+                <div class="toolbar">
+                    <label class="checkbox-label">
+                        <input type="checkbox" id="auto-lookup-chk" checked />
+                        Auto-detect Country, Flag & Street/City Name
+                    </label>
+                    <div class="btn-group">
+                        <span id="status-text" class="status"></span>
+                        <button id="parse-btn" class="btn-primary">Parse URLs</button>
+                    </div>
+                </div>
+            </div>
+
+            <div id="preview-card" class="card" style="display: none">
+                <div class="toolbar" style="margin-top: 0">
+                    <h2 style="font-size: 1rem; font-weight: 800">Review & Edit Entries</h2>
+                    <button id="copy-code-btn" class="btn-success">Copy Array Items</button>
+                </div>
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Flag</th>
+                            <th>Country</th>
+                            <th>Spot Name</th>
+                            <th>Lat</th>
+                            <th>Lng</th>
+                            <th>Heading</th>
+                        </tr>
+                    </thead>
+                    <tbody id="preview-tbody"></tbody>
+                </table>
+
+                <h3 style="font-size: 0.88rem; font-weight: 800; margin-top: 16px">
+                    Generated Code (paste into
+                    <code>CURATED_DAILY_CHALLENGES</code>
+                    )
+                </h3>
+                <pre id="code-output"></pre>
+            </div>
+        </div>
+
+        <script type="module" src="js/challenge-builder.js"></script>
+    </body>
+</html>

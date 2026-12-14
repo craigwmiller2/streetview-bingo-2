@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="UTF-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <title>Street View Bingo — Round Summary</title>
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+        <link
+            href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap"
+            rel="stylesheet"
+        />
+        <link rel="stylesheet" href="lib/leaflet.css" />
+        <link rel="stylesheet" href="css/summary.css" />
+    </head>
+    <body>
+        <div class="page-wrapper">
+            <!-- Top Action Bar -->
+            <header class="action-bar">
+                <div class="action-left">
+                    <span class="brand-badge" data-solar="globe"></span>
+                    <span class="logo-title">Street View Bingo</span>
+                </div>
+                <div class="action-buttons">
+                    <button id="copy-share-btn" class="btn btn-primary">
+                        <span data-solar="copy"></span>
+                        <span>Copy to Clipboard</span>
+                    </button>
+                    <button id="open-stats-btn" class="btn btn-ghost">
+                        <span data-solar="chart"></span>
+                        <span>Lifetime Stats & Map</span>
+                    </button>
+                </div>
+            </header>
+
+            <!-- Shareable Capture Container -->
+            <main id="share-container" class="share-card">
+                <div class="card-header">
+                    <div class="header-top">
+                        <div>
+                            <span id="mode-badge" class="mode-badge">Standard Mode</span>
+                            <h1 id="summary-headline">Round Summary</h1>
+                        </div>
+                        <div class="stats-pills">
+                            <div class="stat-pill">
+                                <span class="pill-label">FOUND</span>
+                                <strong id="stat-score">0 / 25</strong>
+                            </div>
+                            <div class="stat-pill">
+                                <span class="pill-label">TIME</span>
+                                <strong id="stat-time">0m 0s</strong>
+                            </div>
+                            <div class="stat-pill">
+                                <span class="pill-label">DISTANCE</span>
+                                <strong id="stat-distance">0m</strong>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div id="daily-result-banner" class="daily-result-banner hidden"></div>
+                </div>
+
+                <!-- Offline Self-Hosted GeoJSON Map -->
+                <section class="map-section">
+                    <div id="final-map" class="final-map"></div>
+                    <div class="map-caption">
+                        <span class="caption-with-icon">
+                            <span data-solar="mapPoint"></span>
+                            Pin Trail & Discovery Locations
+                        </span>
+                        <span id="pin-count-label">0 coordinates recorded</span>
+                    </div>
+                </section>
+
+                <!-- Photo Collage Grid -->
+                <section class="collage-section">
+                    <h2 class="section-heading">
+                        <span data-solar="camera"></span>
+                        Captured Finds
+                    </h2>
+                    <div id="share-grid" class="share-grid"></div>
+                </section>
+
+                <!-- Missed Items -->
+                <section id="missing-section" class="missing-section hidden">
+                    <h3 id="missing-title" class="missing-title">Items Not Found</h3>
+                    <div id="missing-tags" class="missing-tags"></div>
+                </section>
+
+                <footer class="card-footer">
+                    <span>Street View Bingo • Firefox Edition</span>
+                    <span id="summary-date"></span>
+                </footer>
+            </main>
+        </div>
+
+        <div id="lightbox" class="lightbox hidden">
+            <div class="lightbox-inner">
+                <img id="lightbox-img" src="" alt="Captured Street View Find" />
+                <p id="lightbox-caption"></p>
+            </div>
+        </div>
+
+        <script src="lib/leaflet.js"></script>
+        <script src="lib/html2canvas.min.js"></script>
+        <script type="module" src="js/summary.js"></script>
+    </body>
+</html>

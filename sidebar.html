@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="UTF-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+        <title>Street View Bingo</title>
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+        <link
+            href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap"
+            rel="stylesheet"
+        />
+        <link rel="stylesheet" href="css/style.css" />
+    </head>
+    <body>
+        <div class="sidebar-app">
+            <!-- Header & Navigation -->
+            <header class="app-header">
+                <div class="brand">
+                    <span class="brand-badge" data-solar="globe"></span>
+                    <h1>Street View Bingo</h1>
+                </div>
+                <div class="header-actions">
+                    <button id="mute-btn" class="icon-btn" title="Toggle Sound Effects"></button>
+                    <button id="open-stats-btn" class="icon-btn" title="Lifetime Stats & World Map">
+                        <span data-solar="chart"></span>
+                    </button>
+                </div>
+            </header>
+
+            <!-- Mode & Daily Challenge Bar -->
+            <section class="mode-panel">
+                <div class="mode-tabs">
+                    <button class="mode-tab active" data-mode="Standard">Classic 10m</button>
+                    <button class="mode-tab" data-mode="Daily Country">Daily Challenge</button>
+                </div>
+                <div id="daily-banner" class="daily-banner hidden">
+                    <div class="daily-top-row">
+                        <span class="daily-target">
+                            <span id="daily-country-flag"></span>
+                            <strong id="daily-country-name">Loading...</strong>
+                        </span>
+                        <span id="daily-status-badge" class="daily-badge">UNCOMPLETED</span>
+                    </div>
+                    <div class="daily-sub-row">
+                        <span>
+                            Today's Best:
+                            <strong id="daily-best-score">0 / 25</strong>
+                        </span>
+                    </div>
+                </div>
+            </section>
+
+            <!-- HUD: Timer & Score -->
+            <section class="hud-bar">
+                <div class="hud-stat">
+                    <span class="hud-label">TIME LEFT</span>
+                    <span id="timer-display" class="hud-value">10:00</span>
+                </div>
+                <div class="hud-stat">
+                    <span class="hud-label">FOUND</span>
+                    <span id="score-display" class="hud-value">0 / 25</span>
+                </div>
+            </section>
+
+            <!-- Primary Controls -->
+            <section class="controls-panel">
+                <button id="start-btn" class="btn btn-primary">
+                    <span data-solar="play"></span>
+                    <span id="start-btn-label">Start 10 Minute Round</span>
+                </button>
+                <button id="end-btn" class="btn btn-danger hidden">
+                    <span data-solar="stop"></span>
+                    <span>Finish & View Summary</span>
+                </button>
+                <button id="open-maps-btn" class="btn btn-secondary">
+                    <span id="open-maps-icon" data-solar="mapPoint"></span>
+                    <span id="open-maps-label">Open Google Maps</span>
+                </button>
+            </section>
+
+            <!-- 5x5 Bingo Grid -->
+            <main class="grid-wrapper">
+                <div id="countdown-overlay" class="countdown-overlay hidden">
+                    <span id="countdown-number" class="countdown-number">3</span>
+                </div>
+                <div id="bingo-grid" class="bingo-grid is-locked"></div>
+            </main>
+
+            <!-- Status Footer -->
+            <footer class="app-footer">
+                <span id="status-msg">Press Start to begin your scavenger hunt.</span>
+                <div id="ext-version" class="ext-version"></div>
+            </footer>
+        </div>
+
+        <script type="module" src="js/sidebar.js"></script>
+    </body>
+</html>
