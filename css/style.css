@@ -286,6 +286,36 @@ body {
     background: var(--accent-primary-hover);
 }
 
+.btn-daily {
+    background: var(--accent-success);
+    color: #ffffff;
+    box-shadow: 0 2px 6px rgba(5, 150, 105, 0.28);
+}
+
+.btn-daily:hover {
+    filter: brightness(0.94);
+}
+
+.btn-pause {
+    background: var(--accent-warning);
+    color: #ffffff;
+    box-shadow: 0 2px 6px rgba(217, 119, 6, 0.25);
+}
+
+.btn-pause:hover {
+    filter: brightness(0.94);
+}
+
+.btn-resume {
+    background: var(--accent-success);
+    color: #ffffff;
+    box-shadow: 0 2px 6px rgba(5, 150, 105, 0.25);
+}
+
+.btn-resume:hover {
+    filter: brightness(0.94);
+}
+
 .btn-danger {
     background: var(--accent-danger);
     color: #ffffff;
@@ -327,6 +357,12 @@ body {
     display: flex;
     align-items: center;
     justify-content: center;
+}
+
+#countdown-canvas {
+    width: 100%;
+    height: 100%;
+    display: block;
 }
 
 .countdown-number {

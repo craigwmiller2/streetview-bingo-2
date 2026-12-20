@@ -379,6 +379,7 @@ body {
     border-radius: 5px;
     font-weight: 700;
     font-size: 0.74rem;
+    white-space: nowrap;
 }
 
 /* MarkerCluster Light-Theme Styling */

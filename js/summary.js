@@ -86,7 +86,7 @@ async function initSummary() {
         attributionControl: false,
     }).setView([20, 0], 2);
 
-    await renderOfflineGeoJSON(map, dailyResult?.targetCountry);
+    await renderOfflineGeoJSON(map, finds, dailyResult, isBingo);
 
     // 5. Plot Finds on Map & Populate Photo Collage Grid
     const shareGrid = document.getElementById("share-grid");
@@ -165,25 +165,51 @@ async function initSummary() {
     setupActionButtons();
 }
 
-async function renderOfflineGeoJSON(map, highlightCountryName) {
+async function renderOfflineGeoJSON(map, finds, dailyResult, isBingo) {
     try {
         const response = await fetch(browser.runtime.getURL("data/world.geojson"));
         if (!response.ok) throw new Error("world.geojson not found");
         const geojson = await response.json();
 
+        // Determine played country:
+        // - Daily Challenge: prefer detectedCountry, fall back to targetCountry
+        // - Standard: detect from the first find with coordinates
+        let highlightCountryName = dailyResult?.detectedCountry || dailyResult?.targetCountry || null;
+
+        if (!highlightCountryName || highlightCountryName === "Unknown") {
+            const firstWithCoords = finds.find((f) => f.coords);
+            if (firstWithCoords) {
+                highlightCountryName = findCountryInGeoJSON(
+                    geojson,
+                    firstWithCoords.coords.lng,
+                    firstWithCoords.coords.lat,
+                );
+            }
+        }
+
+        const fillColor = isBingo ? "#a7f3d0" : "#bfdbfe";
+        const borderColor = isBingo ? "#059669" : "#2563eb";
+        const targetLower = highlightCountryName ? highlightCountryName.toLowerCase() : null;
+
         L.geoJSON(geojson, {
             style: (feature) => {
-                const name = (feature.properties?.name || feature.properties?.ADMIN || "").toLowerCase();
+                const name = (
+                    feature.properties?.NAME ||
+                    feature.properties?.ADMIN ||
+                    feature.properties?.name ||
+                    ""
+                ).toLowerCase();
+
                 const isTarget =
-                    highlightCountryName &&
-                    (name.includes(highlightCountryName.toLowerCase()) ||
-                        highlightCountryName.toLowerCase().includes(name));
+                    targetLower &&
+                    name &&
+                    (name === targetLower || name.includes(targetLower) || targetLower.includes(name));
 
                 return {
-                    fillColor: isTarget ? "#bfdbfe" : "#f8fafc",
-                    weight: 1,
+                    fillColor: isTarget ? fillColor : "#f8fafc",
+                    weight: isTarget ? 1.5 : 1,
                     opacity: 1,
-                    color: isTarget ? "#2563eb" : "#cbd5e1",
+                    color: isTarget ? borderColor : "#cbd5e1",
                     fillOpacity: 1,
                 };
             },
@@ -191,6 +217,61 @@ async function renderOfflineGeoJSON(map, highlightCountryName) {
     } catch (err) {
         console.warn("Offline world.geojson could not be loaded:", err);
     }
+}
+
+function findCountryInGeoJSON(geojson, lng, lat) {
+    // 1. Exact point-in-polygon check first
+    for (const feature of geojson.features || []) {
+        const geom = feature.geometry;
+        if (!geom) continue;
+        const polygons =
+            geom.type === "Polygon" ? [geom.coordinates] : geom.type === "MultiPolygon" ? geom.coordinates : [];
+        for (const poly of polygons) {
+            if (pointInRing([lng, lat], poly[0])) {
+                return feature.properties?.NAME || feature.properties?.ADMIN || feature.properties?.name || null;
+            }
+        }
+    }
+
+    // 2. Coastal / island fallback (~150 km)
+    let closestCountry = null;
+    let minSqDist = 1.5 * 1.5;
+
+    for (const feature of geojson.features || []) {
+        const geom = feature.geometry;
+        if (!geom) continue;
+        const polygons =
+            geom.type === "Polygon" ? [geom.coordinates] : geom.type === "MultiPolygon" ? geom.coordinates : [];
+
+        for (const poly of polygons) {
+            const ring = poly[0];
+            for (let i = 0; i < ring.length; i++) {
+                const dx = ring[i][0] - lng;
+                const dy = ring[i][1] - lat;
+                const sqDist = dx * dx + dy * dy;
+                if (sqDist < minSqDist) {
+                    minSqDist = sqDist;
+                    closestCountry =
+                        feature.properties?.NAME || feature.properties?.ADMIN || feature.properties?.name || null;
+                }
+            }
+        }
+    }
+
+    return closestCountry;
+}
+
+function pointInRing(point, ring) {
+    let inside = false;
+    for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+        const xi = ring[i][0],
+            yi = ring[i][1];
+        const xj = ring[j][0],
+            yj = ring[j][1];
+        const intersect = yi > point[1] !== yj > point[1] && point[0] < ((xj - xi) * (point[1] - yi)) / (yj - yi) + xi;
+        if (intersect) inside = !inside;
+    }
+    return inside;
 }
 
 function setupActionButtons() {

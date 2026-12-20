@@ -69,7 +69,7 @@
                     <span data-solar="play"></span>
                     <span id="start-btn-label">Start 10 Minute Round</span>
                 </button>
-                <button id="pause-btn" class="btn btn-secondary hidden">
+                <button id="pause-btn" class="btn btn-pause hidden">
                     <span id="pause-btn-icon" data-solar="pause"></span>
                     <span id="pause-btn-label">Pause</span>
                 </button>
@@ -83,7 +83,7 @@
             <!-- 5x5 Bingo Grid -->
             <main class="grid-wrapper">
                 <div id="countdown-overlay" class="countdown-overlay hidden">
-                    <span id="countdown-number" class="countdown-number">3</span>
+                    <canvas id="countdown-canvas"></canvas>
                 </div>
                 <div id="bingo-grid" class="bingo-grid is-locked"></div>
             </main>

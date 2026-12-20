@@ -72,6 +72,7 @@ let gameState = {
     timeRemaining: ROUND_DURATION_SECONDS,
     timerInterval: null,
     countdownInterval: null,
+    countdownRafId: null,
     activeStartSound: null,
     activeEndCountdown: null,
     activeGameOverSound: null,
@@ -105,7 +106,7 @@ const modeTabs = document.querySelectorAll(".mode-tab");
 const dailyBanner = document.getElementById("daily-banner");
 const dailyCountryNameEl = document.getElementById("daily-country-name");
 const countdownOverlay = document.getElementById("countdown-overlay");
-const countdownNumber = document.getElementById("countdown-number");
+const countdownCanvas = document.getElementById("countdown-canvas");
 const dailyCountryFlagEl = document.getElementById("daily-country-flag");
 const dailyStatusBadgeEl = document.getElementById("daily-status-badge");
 const dailyBestScoreEl = document.getElementById("daily-best-score");
@@ -148,33 +149,27 @@ function bindEvents() {
             gameState.mode = tab.dataset.mode;
             if (gameState.mode === "Daily Country") {
                 dailyBanner.classList.remove("hidden");
-                openMapsIcon.innerHTML = "";
-                openMapsLabel.textContent = `${gameState.dailyChallenge.flag} Drop into ${gameState.dailyChallenge.country}`;
-                if (startBtnLabel) startBtnLabel.textContent = "Start 10 Minute Daily Challenge";
-                statusMsg.textContent = `Drop into ${gameState.dailyChallenge.spotName} and press Start!`;
+                openMapsBtn.classList.add("hidden");
+                startBtn.classList.remove("btn-primary");
+                startBtn.classList.add("btn-daily");
+                if (startBtnLabel) startBtnLabel.textContent = "Launch & Start Daily Challenge";
+                statusMsg.textContent = `Press Start to drop into ${gameState.dailyChallenge.spotName} and begin!`;
             } else {
                 dailyBanner.classList.add("hidden");
+                openMapsBtn.classList.remove("hidden");
                 openMapsIcon.innerHTML = SOLAR_ICONS.mapPoint;
                 openMapsLabel.textContent = "Open Google Maps";
+                startBtn.classList.remove("btn-daily");
+                startBtn.classList.add("btn-primary");
                 if (startBtnLabel) startBtnLabel.textContent = "Start 10 Minute Round";
                 statusMsg.textContent = "Press Start to begin your scavenger hunt.";
             }
         });
     });
 
-    // Open Google Maps or Curated Street View Starting Point
+    // Open Google Maps (Standard mode only)
     openMapsBtn.addEventListener("click", async () => {
-        const targetUrl =
-            gameState.mode === "Daily Country"
-                ? buildStreetViewUrl(gameState.dailyChallenge)
-                : "https://www.google.com/maps";
-
-        const [activeTab] = await browser.tabs.query({ active: true, currentWindow: true });
-        if (activeTab && (!activeTab.url || activeTab.url === "about:newtab" || activeTab.url === "about:home")) {
-            await browser.tabs.update(activeTab.id, { url: targetUrl });
-        } else {
-            await browser.tabs.create({ url: targetUrl });
-        }
+        await openTargetTab("https://www.google.com/maps");
     });
 
     // Start Round
@@ -234,8 +229,17 @@ function stopAllRoundAudio() {
     stopTrack(gameState.activeBingoSound);
 }
 
+async function openTargetTab(targetUrl) {
+    const [activeTab] = await browser.tabs.query({ active: true, currentWindow: true });
+    if (activeTab && (!activeTab.url || activeTab.url === "about:newtab" || activeTab.url === "about:home")) {
+        await browser.tabs.update(activeTab.id, { url: targetUrl });
+    } else {
+        await browser.tabs.create({ url: targetUrl });
+    }
+}
+
 // --- CORE ROUND LOGIC ---
-function startRound() {
+async function startRound() {
     clearInterval(gameState.timerInterval);
     clearInterval(gameState.countdownInterval);
     stopAllRoundAudio();
@@ -265,36 +269,234 @@ function startRound() {
     updateTimerDisplay();
     renderGrid();
 
-    statusMsg.textContent = "Get ready...";
+    // Auto-launch the curated Street View panorama for Daily Challenge
+    if (gameState.mode === "Daily Country") {
+        statusMsg.textContent = `Dropping into ${gameState.dailyChallenge.spotName}...`;
+        openTargetTab(buildStreetViewUrl(gameState.dailyChallenge));
+    } else {
+        statusMsg.textContent = "Get ready...";
+    }
 
     playTrack(gameState.activeStartSound, 0.75);
 
-    let count = 3;
-    showCountdownStep(count, false);
-
-    gameState.countdownInterval = setInterval(() => {
-        count--;
-
-        if (count > 0) {
-            showCountdownStep(count, false);
-        } else if (count === 0) {
-            showCountdownStep("GO!", true);
-            beginActiveGameplay();
-        } else {
-            clearInterval(gameState.countdownInterval);
-            countdownOverlay.classList.add("hidden");
-        }
-    }, 900);
+    runCanvasCountdown({
+        isDaily: gameState.mode === "Daily Country",
+        onGo: () => beginActiveGameplay(),
+    });
 }
 
-function showCountdownStep(text, isGo) {
-    countdownOverlay.classList.remove("hidden");
-    countdownNumber.textContent = text;
-    countdownNumber.classList.toggle("is-go", isGo);
+function cancelCanvasCountdown() {
+    if (gameState.countdownRafId) {
+        cancelAnimationFrame(gameState.countdownRafId);
+        gameState.countdownRafId = null;
+    }
+    countdownOverlay.classList.add("hidden");
+}
 
-    countdownNumber.style.animation = "none";
-    countdownNumber.offsetHeight;
-    countdownNumber.style.animation = "";
+function runCanvasCountdown({ isDaily = false, onGo, onComplete }) {
+    if (!countdownCanvas) {
+        if (onGo) onGo();
+        if (onComplete) onComplete();
+        return;
+    }
+
+    cancelCanvasCountdown();
+    countdownOverlay.classList.remove("hidden");
+
+    const ctx = countdownCanvas.getContext("2d");
+    const dpr = window.devicePixelRatio || 1;
+    const rect = countdownOverlay.getBoundingClientRect();
+    const width = Math.max(rect.width, 200);
+    const height = Math.max(rect.height, 200);
+
+    countdownCanvas.width = width * dpr;
+    countdownCanvas.height = height * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    const cx = width / 2;
+    const cy = height / 2;
+    const baseRadius = Math.min(width, height) * 0.3;
+
+    const beatMs = 900;
+    const goMs = 850;
+    const totalMs = beatMs * 3 + goMs;
+
+    const themeColor = isDaily ? "#059669" : "#2563eb";
+    const themeSoft = isDaily ? "rgba(5, 150, 105, 0.22)" : "rgba(37, 99, 235, 0.22)";
+    const goColor = "#059669";
+
+    const palette = isDaily
+        ? ["#059669", "#10b981", "#34d399", "#fbbf24", "#ffffff"]
+        : ["#2563eb", "#38bdf8", "#10b981", "#fbbf24", "#ffffff"];
+
+    let particles = [];
+    let goTriggered = false;
+    const startTime = performance.now();
+
+    function spawnGoBurst() {
+        for (let i = 0; i < 36; i++) {
+            const angle = (Math.PI * 2 * i) / 36 + (Math.random() - 0.5) * 0.2;
+            const speed = 1.8 + Math.random() * 4.2;
+            particles.push({
+                x: cx,
+                y: cy,
+                vx: Math.cos(angle) * speed,
+                vy: Math.sin(angle) * speed,
+                size: 3 + Math.random() * 3.5,
+                color: palette[Math.floor(Math.random() * palette.length)],
+                alpha: 1,
+                rotation: Math.random() * Math.PI * 2,
+                spin: (Math.random() - 0.5) * 0.25,
+            });
+        }
+    }
+
+    function drawCompassTicks(alpha) {
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.strokeStyle = `rgba(100, 116, 139, ${alpha})`;
+        ctx.lineWidth = 2;
+        for (let i = 0; i < 12; i++) {
+            const a = (Math.PI * 2 * i) / 12;
+            const inner = baseRadius + 10;
+            const outer = i % 3 === 0 ? baseRadius + 18 : baseRadius + 14;
+            ctx.beginPath();
+            ctx.moveTo(Math.cos(a) * inner, Math.sin(a) * inner);
+            ctx.lineTo(Math.cos(a) * outer, Math.sin(a) * outer);
+            ctx.stroke();
+        }
+        ctx.restore();
+    }
+
+    function frame(now) {
+        const elapsed = now - startTime;
+        ctx.clearRect(0, 0, width, height);
+
+        if (elapsed >= totalMs) {
+            gameState.countdownRafId = null;
+            countdownOverlay.classList.add("hidden");
+            if (onComplete) onComplete();
+            return;
+        }
+
+        const isGoPhase = elapsed >= beatMs * 3;
+
+        if (!isGoPhase) {
+            // --- 3, 2, 1 PHASE: GPS Sonar Ripple + Radial Sweep Ring ---
+            const beatIndex = Math.floor(elapsed / beatMs); // 0, 1, 2
+            const beatProgress = (elapsed % beatMs) / beatMs; // 0 → 1
+            const displayText = String(3 - beatIndex);
+
+            drawCompassTicks(0.35);
+
+            // Expanding sonar ripple
+            const rippleRadius = baseRadius + beatProgress * 42;
+            const rippleAlpha = Math.max(0, 1 - beatProgress) * 0.45;
+            ctx.beginPath();
+            ctx.arc(cx, cy, rippleRadius, 0, Math.PI * 2);
+            ctx.strokeStyle = themeColor;
+            ctx.globalAlpha = rippleAlpha;
+            ctx.lineWidth = 3;
+            ctx.stroke();
+            ctx.globalAlpha = 1;
+
+            // Subtle track circle
+            ctx.beginPath();
+            ctx.arc(cx, cy, baseRadius, 0, Math.PI * 2);
+            ctx.strokeStyle = themeSoft;
+            ctx.lineWidth = 7;
+            ctx.stroke();
+
+            // Countdown sweep arc (360° → 0°)
+            const startAngle = -Math.PI / 2;
+            const endAngle = startAngle + Math.PI * 2 * (1 - beatProgress);
+            ctx.beginPath();
+            ctx.arc(cx, cy, baseRadius, startAngle, endAngle);
+            ctx.strokeStyle = themeColor;
+            ctx.lineWidth = 7;
+            ctx.lineCap = "round";
+            ctx.stroke();
+
+            // Snappy pop-in scale for the number
+            const popT = Math.min(1, beatProgress * 3.5);
+            const scale = 1.25 - 0.25 * (1 - Math.pow(1 - popT, 3));
+            const numAlpha = beatProgress > 0.85 ? (1 - beatProgress) / 0.15 : 1;
+
+            ctx.save();
+            ctx.translate(cx, cy);
+            ctx.scale(scale, scale);
+            ctx.globalAlpha = Math.max(0, numAlpha);
+            ctx.font = '800 54px "Plus Jakarta Sans", -apple-system, sans-serif';
+            ctx.fillStyle = themeColor;
+            ctx.textAlign = "center";
+            ctx.textBaseline = "middle";
+            ctx.fillText(displayText, 0, 2);
+            ctx.restore();
+        } else {
+            // --- GO! PHASE: Emerald Shockwave + Particle Burst ---
+            if (!goTriggered) {
+                goTriggered = true;
+                spawnGoBurst();
+                if (onGo) onGo();
+            }
+
+            const goProgress = (elapsed - beatMs * 3) / goMs; // 0 → 1
+            const fadeOut = goProgress > 0.65 ? (1 - goProgress) / 0.35 : 1;
+
+            // Expanding emerald shockwave
+            ctx.beginPath();
+            ctx.arc(cx, cy, baseRadius + goProgress * 75, 0, Math.PI * 2);
+            ctx.strokeStyle = goColor;
+            ctx.globalAlpha = Math.max(0, (1 - goProgress) * 0.6);
+            ctx.lineWidth = 6 * (1 - goProgress);
+            ctx.stroke();
+            ctx.globalAlpha = 1;
+
+            // Solid ring snap
+            ctx.beginPath();
+            ctx.arc(cx, cy, baseRadius * (1 + goProgress * 0.12), 0, Math.PI * 2);
+            ctx.strokeStyle = goColor;
+            ctx.globalAlpha = Math.max(0, fadeOut);
+            ctx.lineWidth = 7;
+            ctx.stroke();
+
+            // Update & draw confetti particles
+            particles.forEach((p) => {
+                p.x += p.vx;
+                p.y += p.vy;
+                p.vx *= 0.96;
+                p.vy = p.vy * 0.96 + 0.08;
+                p.rotation += p.spin;
+                p.alpha = Math.max(0, 1 - goProgress * 1.15);
+
+                ctx.save();
+                ctx.translate(p.x, p.y);
+                ctx.rotate(p.rotation);
+                ctx.globalAlpha = p.alpha;
+                ctx.fillStyle = p.color;
+                ctx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size);
+                ctx.restore();
+            });
+
+            // "GO!" label
+            const popT = Math.min(1, goProgress * 4);
+            const scale = 0.75 + 0.35 * (1 - Math.pow(1 - popT, 3));
+            ctx.save();
+            ctx.translate(cx, cy);
+            ctx.scale(scale, scale);
+            ctx.globalAlpha = Math.max(0, fadeOut);
+            ctx.font = '800 44px "Plus Jakarta Sans", -apple-system, sans-serif';
+            ctx.fillStyle = goColor;
+            ctx.textAlign = "center";
+            ctx.textBaseline = "middle";
+            ctx.fillText("GO!", 0, 2);
+            ctx.restore();
+        }
+
+        gameState.countdownRafId = requestAnimationFrame(frame);
+    }
+
+    gameState.countdownRafId = requestAnimationFrame(frame);
 }
 
 function beginActiveGameplay() {
@@ -343,11 +545,14 @@ function togglePauseRound() {
         clearInterval(gameState.timerInterval);
 
         gridEl.classList.add("is-locked", "is-paused");
+        if (pauseBtn) {
+            pauseBtn.classList.remove("btn-pause");
+            pauseBtn.classList.add("btn-resume");
+        }
         if (pauseBtnIcon) pauseBtnIcon.innerHTML = SOLAR_ICONS.play;
         if (pauseBtnLabel) pauseBtnLabel.textContent = "Resume";
         statusMsg.textContent = "⏸️ Round paused — grid locked.";
 
-        // Pause tension track if currently playing
         if (gameState.activeEndCountdown && !gameState.activeEndCountdown.audio.paused) {
             gameState.activeEndCountdown.audio.pause();
         }
@@ -363,7 +568,6 @@ function togglePauseRound() {
         resetPauseButtonUI();
         statusMsg.textContent = getActiveHuntingStatus();
 
-        // Resume tension track if inside its trigger window
         if (
             !gameState.isMuted &&
             gameState.activeEndCountdown &&
@@ -378,6 +582,10 @@ function togglePauseRound() {
 }
 
 function resetPauseButtonUI() {
+    if (pauseBtn) {
+        pauseBtn.classList.remove("btn-resume");
+        pauseBtn.classList.add("btn-pause");
+    }
     if (pauseBtnIcon) pauseBtnIcon.innerHTML = SOLAR_ICONS.pause || "⏸";
     if (pauseBtnLabel) pauseBtnLabel.textContent = "Pause";
 }
@@ -471,7 +679,7 @@ async function handleItemClick(item, cellEl) {
     if (!gameState.isRunning || gameState.isPaused) return;
     if (cellEl.classList.contains("found")) return;
 
-    statusMsg.textContent = `Checking tab & capturing ${item.name}...`;
+    // statusMsg.textContent = `Checking tab & capturing ${item.name}...`;
     const captureResult = await browser.runtime.sendMessage({ action: "take_screenshot" });
 
     if (!captureResult || !captureResult.success) {
@@ -525,7 +733,7 @@ async function finishRound(isTimeout) {
     if (gameState.activeEndCountdown) {
         stopTrack(gameState.activeEndCountdown.audio);
     }
-    countdownOverlay.classList.add("hidden");
+    cancelCanvasCountdown();
 
     const wasRunning = gameState.isRunning;
     if (gameState.isPaused && gameState.pauseStartedAt) {
