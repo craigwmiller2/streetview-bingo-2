@@ -73,6 +73,7 @@ let gameState = {
     timerInterval: null,
     countdownInterval: null,
     countdownRafId: null,
+    endRafId: null,
     activeStartSound: null,
     activeEndCountdown: null,
     activeGameOverSound: null,
@@ -107,6 +108,8 @@ const dailyBanner = document.getElementById("daily-banner");
 const dailyCountryNameEl = document.getElementById("daily-country-name");
 const countdownOverlay = document.getElementById("countdown-overlay");
 const countdownCanvas = document.getElementById("countdown-canvas");
+const endOverlay = document.getElementById("end-overlay");
+const endCanvas = document.getElementById("end-canvas");
 const dailyCountryFlagEl = document.getElementById("daily-country-flag");
 const dailyStatusBadgeEl = document.getElementById("daily-status-badge");
 const dailyBestScoreEl = document.getElementById("daily-best-score");
@@ -240,6 +243,8 @@ async function openTargetTab(targetUrl) {
 
 // --- CORE ROUND LOGIC ---
 async function startRound() {
+    cancelEndOverlay();
+    cancelCanvasCountdown();
     clearInterval(gameState.timerInterval);
     clearInterval(gameState.countdownInterval);
     stopAllRoundAudio();
@@ -497,6 +502,196 @@ function runCanvasCountdown({ isDaily = false, onGo, onComplete }) {
     }
 
     gameState.countdownRafId = requestAnimationFrame(frame);
+}
+
+function cancelEndOverlay() {
+    if (gameState.endRafId) {
+        cancelAnimationFrame(gameState.endRafId);
+        gameState.endRafId = null;
+    }
+    if (endOverlay) endOverlay.classList.add("hidden");
+}
+
+function showEndCanvasOverlay({ score, total = 25, isTimeout = false, durationMs = 0 }) {
+    if (!endCanvas || !endOverlay) return;
+
+    cancelEndOverlay();
+    endOverlay.classList.remove("hidden");
+
+    const ctx = endCanvas.getContext("2d");
+    const dpr = window.devicePixelRatio || 1;
+    const rect = endOverlay.getBoundingClientRect();
+    const width = Math.max(rect.width, 200);
+    const height = Math.max(rect.height, 200);
+
+    endCanvas.width = width * dpr;
+    endCanvas.height = height * dpr;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    const cx = width / 2;
+    const cy = height / 2 - 6;
+    const baseRadius = Math.min(width, height) * 0.3;
+
+    const isBingo = score === total;
+    const themeColor = isBingo ? "#059669" : isTimeout ? "#d97706" : "#2563eb";
+    const themeSoft = isBingo
+        ? "rgba(5, 150, 105, 0.18)"
+        : isTimeout
+          ? "rgba(217, 119, 6, 0.18)"
+          : "rgba(37, 99, 235, 0.18)";
+
+    const headline = isBingo ? "BINGO!" : isTimeout ? "TIME'S UP" : "ROUND OVER";
+
+    const mins = Math.floor(durationMs / 60000);
+    const secs = Math.floor((durationMs % 60000) / 1000);
+    const timeLabel = `${mins}m ${secs}s`;
+
+    const countDurationMs = Math.max(600, Math.min(1400, score * 55));
+    const palette = ["#059669", "#10b981", "#34d399", "#fbbf24", "#38bdf8", "#ffffff"];
+
+    let particles = [];
+    let confettiSpawned = false;
+    const startTime = performance.now();
+
+    function spawnBingoConfetti() {
+        for (let i = 0; i < 60; i++) {
+            const angle = Math.random() * Math.PI * 2;
+            const speed = 1.6 + Math.random() * 4.8;
+            particles.push({
+                x: cx,
+                y: cy,
+                vx: Math.cos(angle) * speed,
+                vy: Math.sin(angle) * speed - 1.5,
+                size: 3.5 + Math.random() * 4,
+                color: palette[Math.floor(Math.random() * palette.length)],
+                alpha: 1,
+                rotation: Math.random() * Math.PI * 2,
+                spin: (Math.random() - 0.5) * 0.25,
+                life: 0,
+                maxLife: 1200 + Math.random() * 800,
+            });
+        }
+    }
+
+    function frame(now) {
+        const elapsed = now - startTime;
+        const rawT = Math.min(1, elapsed / countDurationMs);
+        // Smooth ease-out cubic
+        const easedT = 1 - Math.pow(1 - rawT, 3);
+
+        ctx.clearRect(0, 0, width, height);
+
+        const targetRatio = total > 0 ? score / total : 0;
+        const currentRatio = targetRatio * easedT;
+        const currentCount = Math.round(score * easedT);
+
+        // Background track ring
+        ctx.beginPath();
+        ctx.arc(cx, cy, baseRadius, 0, Math.PI * 2);
+        ctx.strokeStyle = themeSoft;
+        ctx.lineWidth = 8;
+        ctx.stroke();
+
+        // Animated progress arc
+        if (currentRatio > 0) {
+            const startAngle = -Math.PI / 2;
+            const endAngle = startAngle + Math.PI * 2 * currentRatio;
+            ctx.beginPath();
+            ctx.arc(cx, cy, baseRadius, startAngle, endAngle);
+            ctx.strokeStyle = themeColor;
+            ctx.lineWidth = 8;
+            ctx.lineCap = "round";
+            ctx.stroke();
+        }
+
+        // Trigger Bingo celebration right when the count finishes
+        if (isBingo && rawT >= 1 && !confettiSpawned) {
+            confettiSpawned = true;
+            spawnBingoConfetti();
+        }
+
+        // Expanding celebratory pulse ring after count finishes on Bingo
+        if (isBingo && rawT >= 1) {
+            const postElapsed = elapsed - countDurationMs;
+            if (postElapsed < 900) {
+                const pT = postElapsed / 900;
+                ctx.beginPath();
+                ctx.arc(cx, cy, baseRadius + pT * 55, 0, Math.PI * 2);
+                ctx.strokeStyle = themeColor;
+                ctx.globalAlpha = Math.max(0, (1 - pT) * 0.55);
+                ctx.lineWidth = 5 * (1 - pT);
+                ctx.stroke();
+                ctx.globalAlpha = 1;
+            }
+        }
+
+        // Draw confetti particles
+        let hasActiveParticles = false;
+        particles.forEach((p) => {
+            p.life += 16.6;
+            if (p.life >= p.maxLife) return;
+            hasActiveParticles = true;
+
+            p.x += p.vx;
+            p.y += p.vy;
+            p.vx *= 0.97;
+            p.vy = p.vy * 0.97 + 0.09;
+            p.rotation += p.spin;
+            p.alpha = Math.max(0, 1 - p.life / p.maxLife);
+
+            ctx.save();
+            ctx.translate(p.x, p.y);
+            ctx.rotate(p.rotation);
+            ctx.globalAlpha = p.alpha;
+            ctx.fillStyle = p.color;
+            ctx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size);
+            ctx.restore();
+        });
+
+        // Big count-up score
+        ctx.save();
+        ctx.font = '800 44px "Plus Jakarta Sans", -apple-system, sans-serif';
+        ctx.fillStyle = themeColor;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(`${currentCount}`, cx, cy - 6);
+
+        // "/ 25" subtitle
+        ctx.font = '700 13px "Plus Jakarta Sans", -apple-system, sans-serif';
+        ctx.fillStyle = "#64748b";
+        ctx.fillText(`OF ${total}`, cx, cy + 20);
+        ctx.restore();
+
+        // Top headline badge ("BINGO!" / "TIME'S UP" / "ROUND OVER")
+        ctx.save();
+        ctx.font = '800 15px "Plus Jakarta Sans", -apple-system, sans-serif';
+        ctx.fillStyle = themeColor;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(headline, cx, cy - baseRadius - 22);
+        ctx.restore();
+
+        // Bottom time & hint
+        ctx.save();
+        ctx.font = '700 13px "Plus Jakarta Sans", -apple-system, sans-serif';
+        ctx.fillStyle = "#334155";
+        ctx.textAlign = "center";
+        ctx.fillText(timeLabel, cx, cy + baseRadius + 20);
+
+        ctx.font = '600 11px "Plus Jakarta Sans", -apple-system, sans-serif';
+        ctx.fillStyle = "#94a3b8";
+        ctx.fillText("Press Start for next round", cx, cy + baseRadius + 38);
+        ctx.restore();
+
+        // Keep animating while counting up or while confetti is still falling; then rest cleanly
+        if (rawT < 1 || hasActiveParticles) {
+            gameState.endRafId = requestAnimationFrame(frame);
+        } else {
+            gameState.endRafId = null;
+        }
+    }
+
+    gameState.endRafId = requestAnimationFrame(frame);
 }
 
 function beginActiveGameplay() {
@@ -769,6 +964,14 @@ async function finishRound(isTimeout) {
     } else if (isTimeout) {
         playTrack(gameState.activeGameOverSound, 0.8);
     }
+
+    // Trigger the animated End-of-Round canvas overlay over the grid
+    showEndCanvasOverlay({
+        score: gameState.finds.length,
+        total: CORE_ITEMS.length,
+        isTimeout,
+        durationMs: activeDurationMs,
+    });
 
     statusMsg.textContent = isTimeout
         ? "Time's up! Generating summary..."
